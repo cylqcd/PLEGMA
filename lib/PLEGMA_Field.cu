@@ -575,7 +575,6 @@ void PLEGMA_Field<Float>::initSideGhostP2P() {
     }
   }
   
-  delete[] all_hostnames;
 
   // Tell each target whether we will write its ghost slot through P2P.  The
   // receive side must be tracked separately from the send side because mixed
@@ -1313,6 +1312,7 @@ void PLEGMA_Field<Float>::communicateSecondCornerGhost(short dir, ORIENTATION si
     #endif
   }
 }
+#if 0 // Duplicate implementation; retained for comparison
 template<typename Float>
 void PLEGMA_Field<Float>::communicateSecondCornerGhost(short dir, ORIENTATION sign, ACTION action){
   if(comm_size() == 1) return;
@@ -1432,6 +1432,7 @@ void PLEGMA_Field<Float>::communicateSecondCornerGhost(short dir, ORIENTATION si
     #endif
   }
 }
+#endif
 
 #if 0
 

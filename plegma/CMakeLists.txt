@@ -182,8 +182,6 @@ if(PLEGMA_SCATTERING_CONTRACTIONS)
   cuda_add_executable(checking_Doet checking_Doet.cpp)
   target_link_libraries(checking_Doet ${PLEGMA_LIBS})
 
-if (PLEGMA_SCATTERING_CONTRACTIONS)
-
   cuda_add_executable(testScattReductions EXCLUDE_FROM_ALL testScattReductions.cpp)
   target_link_libraries(testScattReductions ${PLEGMA_LIBS})
 
@@ -192,9 +190,6 @@ if (PLEGMA_SCATTERING_CONTRACTIONS)
 
   cuda_add_executable(nucleon_3pt_n_npi EXCLUDE_FROM_ALL nucleon_3pt_n_npi.cpp)
   target_link_libraries(nucleon_3pt_n_npi ${PLEGMA_LIBS})
-
-  cuda_add_executable(nucleon_3pt_n_npi_delta EXCLUDE_FROM_ALL nucleon_3pt_n_npi_delta.cpp)
-  target_link_libraries(nucleon_3pt_n_npi_delta ${PLEGMA_LIBS})
 
   cuda_add_executable(nucleon_3pt_n_npi_wd1ii EXCLUDE_FROM_ALL nucleon_3pt_n_npi_wd1ii.cpp)
   target_link_libraries(nucleon_3pt_n_npi_wd1ii ${PLEGMA_LIBS})
@@ -213,9 +208,6 @@ if (PLEGMA_SCATTERING_CONTRACTIONS)
 
   cuda_add_executable(piN_scattering_length_12 EXCLUDE_FROM_ALL piN_scattering_length_12.cpp)
   target_link_libraries(piN_scattering_length_12 ${PLEGMA_LIBS})
-
-  cuda_add_executable(Yan_NpiScattering_Wilson EXCLUDE_FROM_ALL Yan_NpiScattering_Wilson.cpp)
-  target_link_libraries(Yan_NpiScattering_Wilson ${PLEGMA_LIBS})
 
 endif(PLEGMA_SCATTERING_CONTRACTIONS)
 
