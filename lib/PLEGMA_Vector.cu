@@ -693,10 +693,10 @@ namespace plegma{
     this->zero_device();
 
     auto texProp = toTexture<propTex>(prop);
-#ifdef PLEGMA_THREEP_THREED
+#ifdef PLEGMA_NUCLEON_3PF_FIX_SINK
     contractNucleonSeqSource<Float,Float>(toField2<vector2>(*this), *texProp, proj, particle, c_nu, c_c2);
 #else
-    PLEGMA_error("seqSourceNucleon: PLEGMA built without PLEGMA_THREEP_THREED support\n");
+    PLEGMA_error("seqSourceNucleon requires PLEGMA_NUCLEON_3PF_FIX_SINK=ON\n");
 #endif
   }
   
@@ -707,10 +707,10 @@ namespace plegma{
 
     auto texProp1 = toTexture<propTex>(prop1);
     auto texProp2 = toTexture<propTex>(prop2);
-#ifdef PLEGMA_THREEP_THREED
+#ifdef PLEGMA_NUCLEON_3PF_FIX_SINK
     contractNucleonSeqSource<Float,Float,Float>(toField2<vector2>(*this), *texProp1, *texProp2, proj, particle, c_nu, c_c2);
 #else
-    PLEGMA_error("seqSourceNucleon: PLEGMA built without PLEGMA_THREEP_THREED support\n");
+    PLEGMA_error("seqSourceNucleon requires PLEGMA_NUCLEON_3PF_FIX_SINK=ON\n");
 #endif
   }
 
