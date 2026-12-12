@@ -5,6 +5,7 @@
 #include <multigrid.h>
 #include <blas_quda.h>
 #include <cmath>
+#include <limits>
 #include <memory>
 using namespace std;
 using namespace quda;
@@ -534,24 +535,54 @@ void QUDA_solver::UpdateSolver()
   profiler->TPRESET();
 }
 
-std::vector<ColorSpinorField> QUDA_solver::solve(std::vector<ColorSpinorField>&  rhs){
+std::vector<ColorSpinorField> QUDA_solver::solve(std::vector<ColorSpinorField>& rhs) {
+  return solve_impl(rhs, true);
+}
+
+std::vector<ColorSpinorField> QUDA_solver::solve_impl(std::vector<ColorSpinorField>& rhs,
+                                                     bool require_convergence) {
+  if (rhs.empty() || rhs.size() != x.size())
+    PLEGMA_error("QUDA solve: RHS/solution batch-size mismatch (%zu vs %zu)", rhs.size(), x.size());
+
+  if (require_convergence) {
+    // QUDA's true_res is ||r||/||b||. Do not silently use it for another norm.
+    if (solverParam->residual_type != QUDA_L2_RELATIVE_RESIDUAL)
+      PLEGMA_error("QUDA solve: unsupported residual_type %d; expected relative L2",
+                   static_cast<int>(solverParam->residual_type));
+    if (!solverParam->compute_true_res || !std::isfinite(solverParam->tol) || solverParam->tol < 0)
+      PLEGMA_error("QUDA solve: true residual computation and a finite nonnegative tolerance are required");
+
+    // Solver::create() can resize without overwriting existing entries.
+    // In particular, a solver returning early must not reuse a prior success.
+    solverParam->true_res.assign(rhs.size(), std::numeric_limits<double>::quiet_NaN());
+  }
+
   profiler->TPSTART(QUDA_PROFILE_TOTAL);
-
-  std::vector<ColorSpinorField> in(rhs.size());
-  std::vector<ColorSpinorField> out(rhs.size());
-
-  D->prepare(out,in,x,rhs,inv_param.solution_type);
-
+  std::vector<ColorSpinorField> in(rhs.size()), out(rhs.size());
+  D->prepare(out, in, x, rhs, inv_param.solution_type);
+  const int iter_before = solverParam->iter;
   (*solver)(out, in);
-#if 0
-  for (int i=0;i<rhs.size();++i){
-    PLEGMA_printf("Solver done in iteration %d %d %f\n",solverParam->num_src, solverParam->iter, solverParam->true_res[i]);
+
+  // The QUDA counter is cumulative. Only the residual decides acceptance.
+  const auto iter_this_call = static_cast<long long>(solverParam->iter) - iter_before;
+  if (require_convergence) {
+    if (solverParam->true_res.size() != rhs.size())
+      PLEGMA_error("QUDA solve: expected %zu current residuals, got %zu",
+                   rhs.size(), solverParam->true_res.size());
+
+    // This is the matrix passed to the solver, often a Schur-complement
+    // system. It is not a separate full-operator check after reconstruction.
+    for (size_t i = 0; i < rhs.size(); ++i) {
+      const double r = solverParam->true_res[i];
+      if (!std::isfinite(r) || r < 0 || r > solverParam->tol)
+        PLEGMA_error("QUDA solve not converged: rhs=%zu/%zu mu=%.16e true_rel=%.16e tol=%.16e "
+                     "iter_call=%lld iter_total=%d maxiter=%d",
+                     i, rhs.size(), inv_param.mu, r, solverParam->tol, iter_this_call,
+                     solverParam->iter, solverParam->maxiter);
+    }
   }
-#endif
-  if (solverParam->iter == solverParam->maxiter){
-	  PLEGMA_error("Max iteration reached in the inversion %d\n",solverParam->iter);
-  }
-  D->reconstruct(x,rhs,inv_param.solution_type);
+
+  D->reconstruct(x, rhs, inv_param.solution_type);
   profiler->TPSTOP(QUDA_PROFILE_TOTAL);
   profiler->Print();
   profiler->TPRESET();
@@ -565,6 +596,7 @@ std::vector<quda::ColorSpinorField> QUDA_solver::solve(typename std::conditional
   if( inv_param.matpc_type == QUDA_MATPC_EVEN_EVEN )
     flag_eo = true;
 
+  if constexpr (!bl) assertNrhs(this);
   vectorIn.copyToQUDA(b, flag_eo);
   return solve(b);
 }
@@ -617,20 +649,27 @@ template std::vector<ColorSpinorField> QUDA_solver::solve(PLEGMA_Propagator<doub
 template<bool bl, typename Float>
 void QUDA_solver::runOneIter(typename std::conditional<bl==true, PLEGMA_Vector<Float>,  PLEGMA_Propagator<Float>>::type &vectorOut,
                              typename std::conditional<bl==true, PLEGMA_Vector<Float>,  PLEGMA_Propagator<Float>>::type &vectorIn){
-  int maxiter = solverParam->maxiter;
+  if constexpr (!bl) assertNrhs(this);
+  const int maxiter = solverParam->maxiter;
   solverParam->maxiter = 1;
-  solve<bl,Float>(vectorOut, vectorIn);
+  const bool flag_eo = inv_param.matpc_type == QUDA_MATPC_EVEN_EVEN;
+  vectorIn.copyToQUDA(b, flag_eo);
+  x = solve_impl(b, false);
   solverParam->maxiter = maxiter;
+  vectorOut.copyFromQUDA(x, flag_eo);
+  if (inv_param.mass_normalization == QUDA_MASS_NORMALIZATION ||
+      inv_param.mass_normalization == QUDA_ASYMMETRIC_MASS_NORMALIZATION)
+    vectorOut.scale(2 * inv_param.kappa);
 }
 
 template<typename Float>
 void QUDA_solver::runOneIter(PLEGMA_Vector<Float> &vectorOut, PLEGMA_Vector<Float> &vectorIn){
-  return runOneIter<Float>(vectorOut, vectorIn);
+  return runOneIter<true, Float>(vectorOut, vectorIn);
 }
 
 template<typename Float>
 void QUDA_solver::runOneIter(PLEGMA_Propagator<Float> &vectorOut, PLEGMA_Propagator<Float> &vectorIn){
-  return runOneIter<Float>(vectorOut, vectorIn);
+  return runOneIter<false, Float>(vectorOut, vectorIn);
 }
 
 

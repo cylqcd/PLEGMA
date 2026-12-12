@@ -6,6 +6,8 @@ using namespace plegma;
 
 namespace quda {  
   class QUDA_solver {
+    // False is reserved for intentional one-iteration tuning, never a production solve.
+    std::vector<ColorSpinorField> solve_impl(std::vector<ColorSpinorField>& rhs, bool require_convergence);
 
   protected:
     TimeProfile *profiler;
