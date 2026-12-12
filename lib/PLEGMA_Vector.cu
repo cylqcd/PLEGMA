@@ -716,21 +716,29 @@ namespace plegma{
 
 template<typename Float>
   void PLEGMA_Vector3D<Float>::seqSourceNucleonDelta(PLEGMA_Propagator3D<Float> &prop, WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2, int c_sigma){
+#ifdef PLEGMA_DISABLE_DELTA
+    PLEGMA_error("Delta sequential sources require PLEGMA_BUILD_DELTA=ON\n");
+#else
     this->activeTimeSlice = prop.activeTimeSlice;
     this->zero_device();
 
     auto texProp = toTexture<propTex>(prop);
     //contractNucleonDeltaSeqSource<Float,Float>(toField2<vector2>(*this), *texProp, proj, particle, c_nu, c_c2, c_sigma);
+#endif
   }
 
   template<typename Float>
   void PLEGMA_Vector3D<Float>::seqSourceNucleonDelta(PLEGMA_Propagator3D<Float> &prop1, PLEGMA_Propagator3D<Float> &prop2, WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2, int c_sigma){
+#ifdef PLEGMA_DISABLE_DELTA
+    PLEGMA_error("Delta sequential sources require PLEGMA_BUILD_DELTA=ON\n");
+#else
     this->activeTimeSlice = prop1.activeTimeSlice;
     this->zero_device();
 
     auto texProp1 = toTexture<propTex>(prop1);
     auto texProp2 = toTexture<propTex>(prop2);
     //contractNucleonDeltaSeqSource<Float,Float,Float>(toField2<vector2>(*this), *texProp1, *texProp2, proj, particle, c_nu, c_c2, c_sigma);
+#endif
   }
 
   

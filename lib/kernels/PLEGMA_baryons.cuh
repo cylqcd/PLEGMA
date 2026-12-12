@@ -4,8 +4,11 @@
 #include <malloc_quda.h>
 enum BARYONS_TYPE{NtoN,		
 #ifdef PLEGMA_LIGHT_BARYONS		
-		  NtoR, RtoN, RtoR, DELTA_1O2_1, DELTA_1O2_2, DELTA_1O2_3,		
-		  DELTA_3O2_1, DELTA_3O2_2, DELTA_3O2_3,		
+		  NtoR, RtoN, RtoR,
+#ifndef PLEGMA_DISABLE_DELTA
+		  DELTA_1O2_1, DELTA_1O2_2, DELTA_1O2_3,
+		  DELTA_3O2_1, DELTA_3O2_2, DELTA_3O2_3,
+#endif
 #endif		
 		  // add here		
 		  N_BARYONS}; // N_BARYONS must be last 
@@ -27,11 +30,13 @@ __device__ void contract_RtoN_kernel(propTex<FloatA>& texProp1, propTex<FloatB>&
 template<typename FloatA, typename FloatB, typename FloatC>
 __device__ void contract_RtoR_kernel(propTex<FloatA>& texProp1, propTex<FloatB>& texProp2, Float2<FloatC> accum[2*N_SPINS*N_SPINS], int vid);
 
+#ifndef PLEGMA_DISABLE_DELTA
 template<typename FloatA, typename FloatB, typename FloatC, int gamma>
 __device__ void contract_deltas_iso1o2_kernel(propTex<FloatA>& texProp1, propTex<FloatB>& texProp2, Float2<FloatC> accum[2*N_SPINS*N_SPINS], int vid);
 
 template<typename FloatA, typename FloatB, typename FloatC, int gamma>
 __device__ void contract_deltas_iso3o2_kernel(propTex<FloatA>& texProp1, propTex<FloatB>& texProp2, Float2<FloatC> accum[2*N_SPINS*N_SPINS], int vid);
+#endif
 
 template<typename FloatA, typename FloatB, typename FloatC>
 __global__ void contract_baryons_device(propTex<FloatA> texProp1, propTex<FloatB> texProp2, Float2<FloatC>* block2,
@@ -67,6 +72,7 @@ __global__ void contract_baryons_device(propTex<FloatA> texProp1, propTex<FloatB
     case RtoR:
       contract_RtoR_kernel<FloatA,FloatB,FloatC>(texProp1, texProp2, accum, vid);
       break;
+#ifndef PLEGMA_DISABLE_DELTA
     case DELTA_1O2_1:
       contract_deltas_iso1o2_kernel<FloatA,FloatB,FloatC,0>(texProp1, texProp2, accum, vid);
       break;
@@ -85,6 +91,7 @@ __global__ void contract_baryons_device(propTex<FloatA> texProp1, propTex<FloatB
     case DELTA_3O2_3:
       contract_deltas_iso3o2_kernel<FloatA,FloatB,FloatC,2>(texProp1, texProp2, accum, vid);
       break;
+#endif
 #endif
     }
   }
@@ -136,6 +143,7 @@ __global__ void contract_baryons_wall_device(propTex<FloatA> texProp1, propTex<F
     case RtoR:
       contract_RtoR_kernel<FloatA,FloatB,FloatC>(texProp1, texProp2, accum, vid);
       break;
+#ifndef PLEGMA_DISABLE_DELTA
     case DELTA_1O2_1:
       contract_deltas_iso1o2_kernel<FloatA,FloatB,FloatC,0>(texProp1, texProp2, accum, vid);
       break;
@@ -154,6 +162,7 @@ __global__ void contract_baryons_wall_device(propTex<FloatA> texProp1, propTex<F
     case DELTA_3O2_3:
       contract_deltas_iso3o2_kernel<FloatA,FloatB,FloatC,2>(texProp1, texProp2, accum, vid);
       break;
+#endif
 #endif
     }
   }

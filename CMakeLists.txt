@@ -163,6 +163,8 @@ if(PLEGMA_NUCLEON_3PF_FIX_SINK)
   add_definitions(-DPLEGMA_NUCLEON_3PF_FIX_SINK)
 endif()
 
+option(PLEGMA_BUILD_DELTA "Build Delta baryon kernels and drivers" ON)
+
 # compile contractions for all baryons
 set(PLEGMA_LIGHT_BARYONS FALSE CACHE BOOL "compile contractions for all light baryons")
 if(PLEGMA_LIGHT_BARYONS)

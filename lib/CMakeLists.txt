@@ -12,8 +12,6 @@ set (PLEGMA_OBJS
   kernels/PLEGMA_baryons_NtoN.cu
   kernels/PLEGMA_baryons_NtoN_OS.cu
   kernels/PLEGMA_seqSourceNucleon.cu
-  kernels/PLEGMA_seqSourceNucleonDelta.cu
-  kernels/PLEGMA_seqSourceNucleonDeltaSource.cu
   kernels/PLEGMA_threep_local.cu
   kernels/PLEGMA_threep_noe.cu
   kernels/PLEGMA_mesons_noe.cu
@@ -71,8 +69,20 @@ if(PLEGMA_LIGHT_BARYONS)
     kernels/PLEGMA_baryons_NtoR.cu
     kernels/PLEGMA_baryons_RtoN.cu
     kernels/PLEGMA_baryons_RtoR.cu
-    kernels/PLEGMA_baryons_deltas.cu
   )
+endif()
+
+if(PLEGMA_BUILD_DELTA)
+  list(APPEND PLEGMA_OBJS
+    kernels/PLEGMA_seqSourceNucleonDelta.cu
+    kernels/PLEGMA_seqSourceNucleonDeltaSource.cu)
+  if(PLEGMA_LIGHT_BARYONS)
+    list(APPEND PLEGMA_OBJS kernels/PLEGMA_baryons_deltas.cu)
+  endif()
+else()
+  # Only these two translation units need to know about the disabled channels.
+  set_property(SOURCE PLEGMA_Vector.cu PLEGMA_Correlator.cu
+               APPEND PROPERTY COMPILE_DEFINITIONS PLEGMA_DISABLE_DELTA)
 endif()
 
 # --- Wilson flow for fermions (adjointFermionFlow_QUDA: experimental, not validated) ---

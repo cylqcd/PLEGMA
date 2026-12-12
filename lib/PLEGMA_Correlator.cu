@@ -265,8 +265,10 @@ contractBaryons(PLEGMA_Propagator<Float> &prop1,
   groups =  {"baryons/nucl_nucl",
 #ifdef PLEGMA_LIGHT_BARYONS
 	     "baryons/nucl_nucl2","baryons/nucl2_nucl","baryons/nucl2_nucl2",
+#ifndef PLEGMA_DISABLE_DELTA
 	     "baryons/deltap_deltaz_11","baryons/deltap_deltaz_22","baryons/deltap_deltaz_33",
 	     "baryons/deltapp_deltamm_11","baryons/deltapp_deltamm_22","baryons/deltapp_deltamm_33"
+#endif
 #endif
   };
   description = "1,g1,g2,g3,g4,g5,g5g1,g5g2,g5g3,g5g4,s12,s13,s23,s41,s42,s43";
@@ -287,8 +289,10 @@ contractBaryonsWall(PLEGMA_Propagator<Float> &prop1,
   groups =  {"baryons/nucl_nucl",
 #ifdef PLEGMA_LIGHT_BARYONS
              "baryons/nucl_nucl2","baryons/nucl2_nucl","baryons/nucl2_nucl2",
+#ifndef PLEGMA_DISABLE_DELTA
 	     "baryons/deltap_deltaz_11","baryons/deltap_deltaz_22","baryons/deltap_deltaz_33",
 	     "baryons/deltapp_deltamm_11","baryons/deltapp_deltamm_22","baryons/deltapp_deltamm_33"
+#endif
 #endif
   };
   description = "1,g1,g2,g3,g4,g5,g5g1,g5g2,g5g3,g5g4,s12,s13,s23,s41,s42,s43";
