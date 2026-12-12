@@ -119,25 +119,46 @@ static __global__ void copy_to_QUDA(FloatIn *in, FloatOut *outEven, FloatOut *ou
   z_id = r2 - t_id*(DGC_localL[2]);
   int evenSiteBit = ((x_id+y_id+z_id+t_id) & 1);
   int oddSiteBit  = evenSiteBit ^ 1;
-  Float2<FloatOut> *outEven2 = (Float2<FloatOut> *) outEven;
-  Float2<FloatOut> *outOdd2 = (Float2<FloatOut> *) outOdd;
   Float2<FloatIn> *in2 = (Float2<FloatIn> *) in;
+
+  // QUDA_NATIVE_FIELD_ORDER may vectorize more than one complex component
+  // at each checkerboard site (e.g. QUDA_ORDER_DOUBLE=4).  The legacy code
+  // below assumed one complex value per vector (FLOAT2) and therefore wrote
+  // a permuted field for wider native orders.
+  constexpr int configured_reals
+    = sizeof(FloatOut) == sizeof(double) ? QUDA_ORDER_DOUBLE : QUDA_ORDER_SINGLE;
+  constexpr int native_reals = configured_reals != 0
+    ? configured_reals : (sizeof(FloatOut) == sizeof(double) ? 2 : 4);
+  // Zero selects QUDA's legacy order for a 4-spin, 3-colour field.
+  static_assert(N_SPINS == 4 && N_COLS == 3, "Expected a Wilson spinor");
+  static_assert((native_reals == 2 || native_reals == 4 || native_reals == 8)
+                && (2 * N_SPINS * N_COLS) % native_reals == 0,
+                "Unsupported QUDA native spinor vector length");
+  constexpr int native_complex = native_reals / 2;
 
   #pragma unroll
   for(int mu = 0 ; mu < N_SPINS ; mu++) {
     #pragma unroll
     for(int ic = 0 ; ic < N_COLS ; ic++){
-      if(outEvenB) {
-	outEven2[(mu*N_COLS + ic)*half_stride + sid] =
-	  in2[(mu*N_COLS + ic)*DGC_localVolume + latt_coord + evenSiteBit];
-      } else
-	outEven2[(mu*N_COLS + ic)*half_stride + sid] = 0.;
+      const int component = mu * N_COLS + ic;
+      const int group = component / native_complex;
+      const int lane = component % native_complex;
+      const size_t out_index =
+        ((size_t)group * half_stride + sid) * native_reals + 2 * lane;
 
-      if(outOddB) {
-	outOdd2[(mu*N_COLS + ic)*half_stride + sid] =
-	  in2[(mu*N_COLS + ic)*DGC_localVolume + latt_coord + oddSiteBit];
-      } else
-	outOdd2[(mu*N_COLS + ic)*half_stride + sid] = 0.;
+      if constexpr(outEvenB) {
+	const Float2<FloatIn> value =
+	  in2[component * DGC_localVolume + latt_coord + evenSiteBit];
+	outEven[out_index + 0] = static_cast<FloatOut>(value.x);
+	outEven[out_index + 1] = static_cast<FloatOut>(value.y);
+      }
+
+      if constexpr(outOddB) {
+	const Float2<FloatIn> value =
+	  in2[component * DGC_localVolume + latt_coord + oddSiteBit];
+	outOdd[out_index + 0] = static_cast<FloatOut>(value.x);
+	outOdd[out_index + 1] = static_cast<FloatOut>(value.y);
+      }
     }
   }
 }
@@ -261,25 +282,46 @@ static __global__ void copy_from_QUDA_kernel(FloatOut *out, FloatIn *inEven, Flo
   z_id = r2 - t_id*(DGC_localL[2]);
   int evenSiteBit = ((x_id+y_id+z_id+t_id) & 1);
   int oddSiteBit  = evenSiteBit ^ 1;
-  Float2<FloatIn> *inEven2 = (Float2<FloatIn> *) inEven;
-  Float2<FloatIn> *inOdd2 = (Float2<FloatIn> *) inOdd;
   Float2<FloatOut> *out2 = (Float2<FloatOut> *) out;
+
+  constexpr int configured_reals
+    = sizeof(FloatIn) == sizeof(double) ? QUDA_ORDER_DOUBLE : QUDA_ORDER_SINGLE;
+  constexpr int native_reals = configured_reals != 0
+    ? configured_reals : (sizeof(FloatIn) == sizeof(double) ? 2 : 4);
+  // Zero selects QUDA's legacy order for a 4-spin, 3-colour field.
+  static_assert(N_SPINS == 4 && N_COLS == 3, "Expected a Wilson spinor");
+  static_assert((native_reals == 2 || native_reals == 4 || native_reals == 8)
+                && (2 * N_SPINS * N_COLS) % native_reals == 0,
+                "Unsupported QUDA native spinor vector length");
+  constexpr int native_complex = native_reals / 2;
 
   #pragma unroll
   for(int mu = 0 ; mu < N_SPINS ; mu++) {
     #pragma unroll
     for(int ic = 0 ; ic < N_COLS ; ic++) {
-      if(inEvenB) {
-	out2[(mu*N_COLS + ic)*DGC_localVolume + latt_coord + evenSiteBit] =
-	  inEven2[(mu*N_COLS + ic)*half_stride + sid];
-      } else
-	out2[(mu*N_COLS + ic)*DGC_localVolume + latt_coord + evenSiteBit] = 0.;
+      const int component = mu * N_COLS + ic;
+      const int group = component / native_complex;
+      const int lane = component % native_complex;
+      const size_t in_index =
+        ((size_t)group * half_stride + sid) * native_reals + 2 * lane;
 
-      if(inOddB) {
-	out2[(mu*N_COLS + ic)*DGC_localVolume + latt_coord + oddSiteBit] =
-	  inOdd2[(mu*N_COLS + ic)*half_stride + sid];
-      } else
-	out2[(mu*N_COLS + ic)*DGC_localVolume + latt_coord + oddSiteBit] = 0.;
+      if constexpr(inEvenB) {
+	Float2<FloatOut> value;
+	value.x = static_cast<FloatOut>(inEven[in_index + 0]);
+	value.y = static_cast<FloatOut>(inEven[in_index + 1]);
+	out2[component * DGC_localVolume + latt_coord + evenSiteBit] = value;
+      } else {
+	out2[component * DGC_localVolume + latt_coord + evenSiteBit] = 0.;
+      }
+
+      if constexpr(inOddB) {
+	Float2<FloatOut> value;
+	value.x = static_cast<FloatOut>(inOdd[in_index + 0]);
+	value.y = static_cast<FloatOut>(inOdd[in_index + 1]);
+	out2[component * DGC_localVolume + latt_coord + oddSiteBit] = value;
+      } else {
+	out2[component * DGC_localVolume + latt_coord + oddSiteBit] = 0.;
+      }
     }
   }
 }
