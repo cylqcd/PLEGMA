@@ -229,3 +229,8 @@ if(PLEGMA_HIGHER_DERIV)
   cuda_add_executable(meson_flowed_haobo meson_flowed_haobo.cpp)
   target_link_libraries(meson_flowed_haobo ${PLEGMA_LIBS})
 endif()
+
+if(PLEGMA_NUCLEON_3PF_FIX_SINK AND PLEGMA_HIGHER_DERIV)
+  cuda_add_executable(nucleon_2pt_3pt_flowed nucleon_2pt_3pt_flowed.cpp)
+  target_link_libraries(nucleon_2pt_3pt_flowed ${PLEGMA_LIBS})
+endif()
