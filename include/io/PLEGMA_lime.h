@@ -18,7 +18,7 @@ static void swap_8(double *Rd, int N)
    char *max;
    char *R = (char*) Rd;
 
-   max = R+(N<<3);
+   max = R + N * sizeof(*Rd);
    for(i=R;i<max;i+=8)
    {
       j=i; k=j+7;
@@ -39,7 +39,7 @@ static void swap_4(float *Rd, int N)
   char *max;
   char *R =(char*) Rd;
 
-  max = R+(N<<2);
+  max = R + N * sizeof(*Rd);
   for(i=R;i<max;i+=4)
   {
     j=i; k=j+3;

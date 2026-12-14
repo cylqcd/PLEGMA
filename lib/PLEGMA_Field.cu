@@ -238,6 +238,7 @@ void PLEGMA_Field<Float>::create_device(){
   HGC_deviceMemory += Bytes_total_plus_ghost()/(1024.*1024.);          
   if(HGC_verbosity>1) PLEGMA_printf("Device memory in use is %f MB A PLEGMA \n",HGC_deviceMemory);
 #endif
+  isAllocDevice = true;
   zero_device();
   if(ghost_flag >= FIRST_SIDE){
 #ifdef HAVE_PINNED_GHOST
@@ -267,7 +268,6 @@ void PLEGMA_Field<Float>::create_device(){
 #endif
   }
   if(checkErr) checkQudaError();
-  isAllocDevice = true;
 }
 
 template<typename Float>
@@ -351,7 +351,7 @@ void PLEGMA_Field<Float>::zero_where(ALLOCATION_FLAG alloc_flag){
 template<typename Float>
 cudaTextureObject_t PLEGMA_Field<Float>::createTexObject() const{
 #ifdef PLEGMA_TEXTURE
-  cudaTextureObject_t tex;
+  cudaTextureObject_t tex = 0;
   cudaChannelFormatDesc desc;
   memset(&desc, 0, sizeof(cudaChannelFormatDesc));
   int precision = PLEGMA_Field<Float>::Precision();
@@ -382,7 +382,10 @@ cudaTextureObject_t PLEGMA_Field<Float>::createTexObject() const{
   memset(&texDesc, 0, sizeof(texDesc));
   texDesc.readMode = cudaReadModeElementType;
 
-  cudaCreateTextureObject(&tex, &resDesc, &texDesc, NULL);
+  cudaError_t error = cudaCreateTextureObject(&tex, &resDesc, &texDesc, NULL);
+  if(error != cudaSuccess)
+    PLEGMA_error("cudaCreateTextureObject failed for %zu bytes: %s\n",
+                 Bytes_total_plus_ghost(), cudaGetErrorString(error));
   return tex;
 #else
   return 0;
