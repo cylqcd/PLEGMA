@@ -191,7 +191,9 @@ endif(PLEGMA_MKL)
 FIND_LIBRARY(CUDA_cuda_LIBRARY cuda HINTS ${CUDA_TOOLKIT_ROOT_DIR}/lib/ ${CUDA_TOOLKIT_ROOT_DIR}/lib/stubs)
 
 target_link_libraries(PLEGMA ${CMAKE_THREAD_LIBS_INIT} ${QUDA_LIB} ${QUDA_LIBS} ${CUDA_cuda_LIBRARY})
-add_dependencies(PLEGMA BoostPP)
+if(TARGET BoostPP)
+  add_dependencies(PLEGMA BoostPP)
+endif()
 
 if(QUDA_QMP)
   target_link_libraries(PLEGMA ${QMP_LIB} ${MPI_CXX_LIBRARIES})
