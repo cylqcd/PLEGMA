@@ -1,3 +1,4 @@
+#include <target_device.h>
 #include <PLEGMA_Vector.h>
 #include <PLEGMA_Su3field.h>
 #include <cuda_fp16.h>

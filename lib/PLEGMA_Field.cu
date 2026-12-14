@@ -1,3 +1,4 @@
+#include <target_device.h>
 #include <PLEGMA_Field.h> 
 #include <PLEGMA_Thrust.h>
 #include <PLEGMA_field_utils.cuh>
