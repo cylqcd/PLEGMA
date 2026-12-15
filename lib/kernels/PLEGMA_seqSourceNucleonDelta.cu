@@ -174,7 +174,7 @@ __device__ void contractNucleonDeltaSeqSource(vector2<FloatC>& vec, propTex<Floa
                       if ( nu == gu ) spinor[gu][c3] += factor * P[mu][b][c1][c1p] * P[a][lu][c2][c2p];
                     }
                     else if (c_gamma==1){
-                      if ( nu == gu ) spinor[gu][c3] += factor * P[mu][ku][c1][c1p] * P[a][b][c2][c2p];
+                      if ( nu == gu ) spinor[gu][c3] += factor * P[mu][lu][c1][c1p] * P[a][b][c2][c2p];
                     }
                     else if (c_gamma==2){
                       if ( a == gu )  spinor[gu][c3] += factor * P[mu][lu][c1][c1p] * P[nu][b][c2][c2p];
