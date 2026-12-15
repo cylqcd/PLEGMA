@@ -178,10 +178,10 @@ int main(int argc, char **argv)
 			"_aN" + std::to_string(nsmearAPE) + "a" + convNumToStr(alphaAPE) + src_string + ".h5";
 			free(src_string);
 
-			if(access( twop_filename.c_str(), F_OK ) != -1) {
-				PLEGMA_printf("File %s already exists, skipping source %d\n", twop_filename.c_str(), isource);
-				continue;
-			}
+			// if(access( twop_filename.c_str(), F_OK ) != -1) {
+			// 	PLEGMA_printf("File %s already exists, skipping source %d\n", twop_filename.c_str(), isource);
+			// 	continue;
+			// }
 
 
 			auto computePropagator = [&](PLEGMA_Propagator<double>& prop, const double run_mu, WHICHFLAVOR fl, int nSmear) {
@@ -287,7 +287,7 @@ int main(int argc, char **argv)
 							propCH.unload();
 							props_c[isgn]->copy(propCH, HOST);
 						}
-						if (isgn == 2) heavy_props_ready = true;
+						if ((des == 0 && isgn == 1) || (des != 0 && isgn == 2)) heavy_props_ready = true;
 					}
 				}
 				
@@ -298,7 +298,7 @@ int main(int argc, char **argv)
 
 				double mu_val = run_mu;
 
-				if (des != 0 && run_ud) {
+				if (run_ud) {
 
 					// --------- All signs zero -------------
 					{
@@ -327,166 +327,169 @@ int main(int argc, char **argv)
 						}
 					}
 
-					// --------- Varying each sign separately -------------
-					for (int sign_idx : {0, 2}) {
+					if(des != 0) {
 
-						// UP
-						{
-							PLEGMA_Correlator<double> corr(corr_space, source, maxQsq);
-							TIME(prop_u.copy(*props_u[sign_idx], HOST); prop_u.load());
-							TIME(prop_d.copy(*props_d[1], HOST); prop_d.load());
-							TIME(prop_s.copy(*props_s[1], HOST); prop_s.load());
-							TIME(prop_c.copy(*props_c[1], HOST); prop_c.load());
+						// --------- Varying each sign separately -------------
+						for (int sign_idx : {0, 2}) {
 
-							bool only_up = true, only_dn = false, only_st = false, only_ch = false, only_light = false;
-							TIME(corr.contractBaryonsUDSC(prop_u, prop_d, prop_s, prop_c, only_up, only_dn, only_st, only_ch, only_light));
-
-							std::string group = make_group_name_QED("only_up", mu_val, sign_idx - 1, 0, 0, 0);
-							std::string full_group = "QED/" + group;
-							corr.setGroups(full_group.c_str());
-							THREAD(corr.writeFile(twop_filename, corr_file_format));
-						}
-
-						// DOWN
-						{
-							PLEGMA_Correlator<double> corr(corr_space, source, maxQsq);
-							TIME(prop_u.copy(*props_u[1], HOST); prop_u.load());
-							TIME(prop_d.copy(*props_d[sign_idx], HOST); prop_d.load());
-							TIME(prop_s.copy(*props_s[1], HOST); prop_s.load());
-							TIME(prop_c.copy(*props_c[1], HOST); prop_c.load());
-
-							bool only_up = false, only_dn = true, only_st = false, only_ch = false, only_light = false;
-							TIME(corr.contractBaryonsUDSC(prop_u, prop_d, prop_s, prop_c, only_up, only_dn, only_st, only_ch, only_light));
-
-							std::string group = make_group_name_QED("only_dn", mu_val, 0, sign_idx - 1, 0, 0);
-							std::string full_group = "QED/" + group;
-							corr.setGroups(full_group.c_str());
-							THREAD(corr.writeFile(twop_filename, corr_file_format));
-						}
-
-						// STRANGE
-						{
-							PLEGMA_Correlator<double> corr(corr_space, source, maxQsq);
-							TIME(prop_u.copy(*props_u[1], HOST); prop_u.load());
-							TIME(prop_d.copy(*props_d[1], HOST); prop_d.load());
-							TIME(prop_s.copy(*props_s[sign_idx], HOST); prop_s.load());
-							TIME(prop_c.copy(*props_c[1], HOST); prop_c.load());
-
-							if (imu == 0) {	
-								bool only_up = false, only_dn = false, only_st = true, only_ch = false, only_light = false;
-								TIME(corr.contractBaryonsUDSC(prop_u, prop_d, prop_s, prop_c, only_up, only_dn, only_st, only_ch, only_light));
-
-								std::string group = make_group_name_QED("only_st", mu_val, 0, 0, sign_idx - 1, 0);
-								std::string full_group = "QED/" + group;
-								corr.setGroups(full_group.c_str());
-								THREAD(corr.writeFile(twop_filename, corr_file_format));
-							} else {
-								bool only_up = false, only_dn = false, only_st = true, only_ch = false, only_light = true;
-								TIME(corr.contractBaryonsUDSC(prop_u, prop_d, prop_s, prop_c, only_up, only_dn, only_st, only_ch, only_light));
-
-								std::string group = make_group_name_QED("light_st", mu_val, 0, 0, sign_idx - 1, 0);
-								std::string full_group = "QED/" + group;
-								corr.setGroups(full_group.c_str());
-								THREAD(corr.writeFile(twop_filename, corr_file_format));
-							}
-						}
-
-						// CHARM
-						{
-							PLEGMA_Correlator<double> corr(corr_space, source, maxQsq);
-							TIME(prop_u.copy(*props_u[1], HOST); prop_u.load());
-							TIME(prop_d.copy(*props_d[1], HOST); prop_d.load());
-							TIME(prop_s.copy(*props_s[1], HOST); prop_s.load());
-							TIME(prop_c.copy(*props_c[sign_idx], HOST); prop_c.load());
-
-							if (imu == 0) {	
-								bool only_up = false, only_dn = false, only_st = false, only_ch = true, only_light = false;
-								TIME(corr.contractBaryonsUDSC(prop_u, prop_d, prop_s, prop_c, only_up, only_dn, only_st, only_ch, only_light));
-
-								std::string group = make_group_name_QED("only_ch", mu_val, 0, 0, 0, sign_idx - 1);
-								std::string full_group = "QED/" + group;
-								corr.setGroups(full_group.c_str());
-								THREAD(corr.writeFile(twop_filename, corr_file_format));
-							} else {
-								bool only_up = false, only_dn = false, only_st = false, only_ch = true, only_light = true;
-								TIME(corr.contractBaryonsUDSC(prop_u, prop_d, prop_s, prop_c, only_up, only_dn, only_st, only_ch, only_light));
-
-								std::string group = make_group_name_QED("light_ch", mu_val, 0, 0, 0, sign_idx - 1);
-								std::string full_group = "QED/" + group;
-								corr.setGroups(full_group.c_str());
-								THREAD(corr.writeFile(twop_filename, corr_file_format));
-							}
-						}
-					}
-
-					// --------- All combinations of +1 and -1 on 2 flavors -------------
-					const int minus = 0, zero = 1, plus = 2; // Map indices to phases
-					for (int i = 0; i < 4; i++) {
-						for (int j = 0; j < 4; j++) {
-							if (i >= j) continue;
-
-							// Loop over all 4 sign combinations for flavors i and j
-							const std::array<std::pair<int, int>, 4> sign_combinations = {
-								std::make_pair(plus, plus),
-								std::make_pair(plus, minus),
-								std::make_pair(minus, plus),
-								std::make_pair(minus, minus)
-							};
-
-							for (const auto& pair : sign_combinations) {
-								int sign_i = pair.first;
-								int sign_j = pair.second;
-								std::array<int, 4> sign_idx = {zero, zero, zero, zero};
-								sign_idx[i] = sign_i;
-								sign_idx[j] = sign_j;
-
-								TIME(prop_u.copy(*props_u[sign_idx[0]], HOST); prop_u.load());
-								TIME(prop_d.copy(*props_d[sign_idx[1]], HOST); prop_d.load());
-								TIME(prop_s.copy(*props_s[sign_idx[2]], HOST); prop_s.load());
-								TIME(prop_c.copy(*props_c[sign_idx[3]], HOST); prop_c.load());
-
+							// UP
+							{
 								PLEGMA_Correlator<double> corr(corr_space, source, maxQsq);
+								TIME(prop_u.copy(*props_u[sign_idx], HOST); prop_u.load());
+								TIME(prop_d.copy(*props_d[1], HOST); prop_d.load());
+								TIME(prop_s.copy(*props_s[1], HOST); prop_s.load());
+								TIME(prop_c.copy(*props_c[1], HOST); prop_c.load());
 
-								bool changed[4] = {
-									sign_idx[0] != zero,
-									sign_idx[1] != zero,
-									sign_idx[2] != zero,
-									sign_idx[3] != zero
+								bool only_up = true, only_dn = false, only_st = false, only_ch = false, only_light = false;
+								TIME(corr.contractBaryonsUDSC(prop_u, prop_d, prop_s, prop_c, only_up, only_dn, only_st, only_ch, only_light));
+
+								std::string group = make_group_name_QED("only_up", mu_val, sign_idx - 1, 0, 0, 0);
+								std::string full_group = "QED/" + group;
+								corr.setGroups(full_group.c_str());
+								THREAD(corr.writeFile(twop_filename, corr_file_format));
+							}
+
+							// DOWN
+							{
+								PLEGMA_Correlator<double> corr(corr_space, source, maxQsq);
+								TIME(prop_u.copy(*props_u[1], HOST); prop_u.load());
+								TIME(prop_d.copy(*props_d[sign_idx], HOST); prop_d.load());
+								TIME(prop_s.copy(*props_s[1], HOST); prop_s.load());
+								TIME(prop_c.copy(*props_c[1], HOST); prop_c.load());
+
+								bool only_up = false, only_dn = true, only_st = false, only_ch = false, only_light = false;
+								TIME(corr.contractBaryonsUDSC(prop_u, prop_d, prop_s, prop_c, only_up, only_dn, only_st, only_ch, only_light));
+
+								std::string group = make_group_name_QED("only_dn", mu_val, 0, sign_idx - 1, 0, 0);
+								std::string full_group = "QED/" + group;
+								corr.setGroups(full_group.c_str());
+								THREAD(corr.writeFile(twop_filename, corr_file_format));
+							}
+
+							// STRANGE
+							{
+								PLEGMA_Correlator<double> corr(corr_space, source, maxQsq);
+								TIME(prop_u.copy(*props_u[1], HOST); prop_u.load());
+								TIME(prop_d.copy(*props_d[1], HOST); prop_d.load());
+								TIME(prop_s.copy(*props_s[sign_idx], HOST); prop_s.load());
+								TIME(prop_c.copy(*props_c[1], HOST); prop_c.load());
+
+								if (imu == 0) {	
+									bool only_up = false, only_dn = false, only_st = true, only_ch = false, only_light = false;
+									TIME(corr.contractBaryonsUDSC(prop_u, prop_d, prop_s, prop_c, only_up, only_dn, only_st, only_ch, only_light));
+
+									std::string group = make_group_name_QED("only_st", mu_val, 0, 0, sign_idx - 1, 0);
+									std::string full_group = "QED/" + group;
+									corr.setGroups(full_group.c_str());
+									THREAD(corr.writeFile(twop_filename, corr_file_format));
+								} else {
+									bool only_up = false, only_dn = false, only_st = true, only_ch = false, only_light = true;
+									TIME(corr.contractBaryonsUDSC(prop_u, prop_d, prop_s, prop_c, only_up, only_dn, only_st, only_ch, only_light));
+
+									std::string group = make_group_name_QED("light_st", mu_val, 0, 0, sign_idx - 1, 0);
+									std::string full_group = "QED/" + group;
+									corr.setGroups(full_group.c_str());
+									THREAD(corr.writeFile(twop_filename, corr_file_format));
+								}
+							}
+
+							// CHARM
+							{
+								PLEGMA_Correlator<double> corr(corr_space, source, maxQsq);
+								TIME(prop_u.copy(*props_u[1], HOST); prop_u.load());
+								TIME(prop_d.copy(*props_d[1], HOST); prop_d.load());
+								TIME(prop_s.copy(*props_s[1], HOST); prop_s.load());
+								TIME(prop_c.copy(*props_c[sign_idx], HOST); prop_c.load());
+
+								if (imu == 0) {	
+									bool only_up = false, only_dn = false, only_st = false, only_ch = true, only_light = false;
+									TIME(corr.contractBaryonsUDSC(prop_u, prop_d, prop_s, prop_c, only_up, only_dn, only_st, only_ch, only_light));
+
+									std::string group = make_group_name_QED("only_ch", mu_val, 0, 0, 0, sign_idx - 1);
+									std::string full_group = "QED/" + group;
+									corr.setGroups(full_group.c_str());
+									THREAD(corr.writeFile(twop_filename, corr_file_format));
+								} else {
+									bool only_up = false, only_dn = false, only_st = false, only_ch = true, only_light = true;
+									TIME(corr.contractBaryonsUDSC(prop_u, prop_d, prop_s, prop_c, only_up, only_dn, only_st, only_ch, only_light));
+
+									std::string group = make_group_name_QED("light_ch", mu_val, 0, 0, 0, sign_idx - 1);
+									std::string full_group = "QED/" + group;
+									corr.setGroups(full_group.c_str());
+									THREAD(corr.writeFile(twop_filename, corr_file_format));
+								}
+							}
+						}
+
+						// --------- All combinations of +1 and -1 on 2 flavors -------------
+						const int minus = 0, zero = 1, plus = 2; // Map indices to phases
+						for (int i = 0; i < 4; i++) {
+							for (int j = 0; j < 4; j++) {
+								if (i >= j) continue;
+
+								// Loop over all 4 sign combinations for flavors i and j
+								const std::array<std::pair<int, int>, 4> sign_combinations = {
+									std::make_pair(plus, plus),
+									std::make_pair(plus, minus),
+									std::make_pair(minus, plus),
+									std::make_pair(minus, minus)
 								};
 
-								std::vector<std::string> filtered_baryons;
-								for (const std::string& b : BP_prop_prods) {
-									std::set<char> flavors(b.begin(), b.end());
-									if (imu > 0 && flavors.find('u') == flavors.end() && flavors.find('d') == flavors.end())
-										continue;
-									int distinct_changed = 0;	// Evaluate how many distinct flavors have changed from phase 0
-									if (flavors.count('u') && changed[0]) distinct_changed++;
-									if (flavors.count('d') && changed[1]) distinct_changed++;
-									if (flavors.count('s') && changed[2]) distinct_changed++;
-									if (flavors.count('c') && changed[3]) distinct_changed++;
+								for (const auto& pair : sign_combinations) {
+									int sign_i = pair.first;
+									int sign_j = pair.second;
+									std::array<int, 4> sign_idx = {zero, zero, zero, zero};
+									sign_idx[i] = sign_i;
+									sign_idx[j] = sign_j;
 
-									if (distinct_changed == 2)
-										filtered_baryons.push_back(b); // save all baryons with exactly 2 distinct changed flavors
+									TIME(prop_u.copy(*props_u[sign_idx[0]], HOST); prop_u.load());
+									TIME(prop_d.copy(*props_d[sign_idx[1]], HOST); prop_d.load());
+									TIME(prop_s.copy(*props_s[sign_idx[2]], HOST); prop_s.load());
+									TIME(prop_c.copy(*props_c[sign_idx[3]], HOST); prop_c.load());
+
+									PLEGMA_Correlator<double> corr(corr_space, source, maxQsq);
+
+									bool changed[4] = {
+										sign_idx[0] != zero,
+										sign_idx[1] != zero,
+										sign_idx[2] != zero,
+										sign_idx[3] != zero
+									};
+
+									std::vector<std::string> filtered_baryons;
+									for (const std::string& b : BP_prop_prods) {
+										std::set<char> flavors(b.begin(), b.end());
+										if (imu > 0 && flavors.find('u') == flavors.end() && flavors.find('d') == flavors.end())
+											continue;
+										int distinct_changed = 0;	// Evaluate how many distinct flavors have changed from phase 0
+										if (flavors.count('u') && changed[0]) distinct_changed++;
+										if (flavors.count('d') && changed[1]) distinct_changed++;
+										if (flavors.count('s') && changed[2]) distinct_changed++;
+										if (flavors.count('c') && changed[3]) distinct_changed++;
+
+										if (distinct_changed == 2)
+											filtered_baryons.push_back(b); // save all baryons with exactly 2 distinct changed flavors
+									}
+
+									// std::string combined;
+									// for (const auto& baryon : filtered_baryons) {
+									// 	combined += baryon + " ";
+									// }
+									// PLEGMA_printf("imu=%lu, i=%d, j=%d, sign_i=%d, sign_j=%d | Filtered baryons: %s\n", imu, i, j, sign_i, sign_j, combined.c_str());
+
+									TIME(corr.contractBaryonsUDSC(prop_u, prop_d, prop_s, prop_c,
+																false, false, false, false, false,
+																&filtered_baryons));
+
+									std::string group = make_group_name_QED("mixed", mu_val,
+																			sign_idx[0] - 1,
+																			sign_idx[1] - 1,
+																			sign_idx[2] - 1,
+																			sign_idx[3] - 1);
+									std::string full_group = "QED/" + group;
+									corr.setGroups(full_group.c_str());
+									THREAD(corr.writeFile(twop_filename, corr_file_format));
 								}
-
-								// std::string combined;
-								// for (const auto& baryon : filtered_baryons) {
-								// 	combined += baryon + " ";
-								// }
-								// PLEGMA_printf("imu=%lu, i=%d, j=%d, sign_i=%d, sign_j=%d | Filtered baryons: %s\n", imu, i, j, sign_i, sign_j, combined.c_str());
-
-								TIME(corr.contractBaryonsUDSC(prop_u, prop_d, prop_s, prop_c,
-															false, false, false, false, false,
-															&filtered_baryons));
-
-								std::string group = make_group_name_QED("mixed", mu_val,
-																		sign_idx[0] - 1,
-																		sign_idx[1] - 1,
-																		sign_idx[2] - 1,
-																		sign_idx[3] - 1);
-								std::string full_group = "QED/" + group;
-								corr.setGroups(full_group.c_str());
-								THREAD(corr.writeFile(twop_filename, corr_file_format));
 							}
 						}
 					}
@@ -627,11 +630,15 @@ int main(int argc, char **argv)
 
 							double run_mu_st = mu_s[0];
 							double run_mu_ch = mu_c[0];
-							TIME(computePropagator(propCMST, run_mu_st, STRANGE, nsmearGauss_s));
-							TIME(computePropagator(propCMCH, run_mu_ch, CHARM, nsmearGauss_c));
+							if (run_heavy_CM) {
+								TIME(computePropagator(propCMST, run_mu_st, STRANGE, nsmearGauss_s));
+								TIME(computePropagator(propCMCH, run_mu_ch, CHARM, nsmearGauss_c));
+							}
 
-							TIME(computePropagator(propCMUP, run_mu, LIGHT, nsmearGauss));
-							TIME(computePropagator(propCMDN, -run_mu, LIGHT, nsmearGauss));
+							if (run_ud) {
+								TIME(computePropagator(propCMUP,  run_mu, LIGHT, nsmearGauss));
+								TIME(computePropagator(propCMDN, -run_mu, LIGHT, nsmearGauss));
+							}
 
 							TIME(prop_u.copy(*props_u[1], HOST));
 							prop_u.load();
