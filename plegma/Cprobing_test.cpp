@@ -10,6 +10,7 @@
 #include <fstream>
 #include <memory>
 #include <vector>
+#include <sstream>
 
 std::vector<double> runtime;
 #define TIME(fnc)  runtime.push_back(MPI_Wtime()); fnc;			\
@@ -32,10 +33,13 @@ int main(int argc, char **argv)
 	PLEGMA_printf(">>> Returned from initializeOptions()\n");
 	//================ Add your options in this between initializeOptions and initializePLEGMA ================//
 	std::string loopsPrefix="./";
+	int rng_seed = -1;
+	bool debug_checks = false;
 	int coloring_distance = 1;
 	int probing_dimension = 4;
 	bool c_probing = false;
 	bool spinColorDil = false;
+	int time_dilution = 1, time_partition = -1;
 	std::string sigma_conf_path = "";
 	int start_src = 0;
 	std::string dbg_out_path = ".";
@@ -44,10 +48,14 @@ int main(int argc, char **argv)
 	int dump_solution_color = 0;
 	std::string dump_solution_colors;
 	int dirac_check_steps = 0;
+	std::string reference_spin_signs;   // e.g. "-1,-1,1,1"
   	auto add_options = [&](Options& options) {
-  		options.set("output-path", "Path to the directory to dump results", verbosity, loopsPrefix);
+		options.set("rng-seed", "Seed for the random number generator", verbosity, rng_seed);
+		options.set("output-path", "Path to the directory to dump results", verbosity, loopsPrefix);
 		options.set("coloring-distance", "Coloring distance for classical probing", verbosity, coloring_distance);
 		options.set("probing-dimension", "Probing dimension for classical probing", verbosity, probing_dimension);
+		options.set("time-dilution", "Interlaced time dilution period (1 = off, L_t = one timeslice)", verbosity, time_dilution);
+		options.set("time-partition", "If >= 0, only run colors with t mod time-dilution == this", verbosity, time_partition);
 		options.set("c-probing", "Whether to use classical probing", verbosity, c_probing);
 		options.set("spin-color-dil", "Whether we want spin color dilution",verbosity, spinColorDil);
 		options.set("sigma-config-path", "Path to the configuration file for the sigma factors", verbosity, sigma_conf_path);
@@ -58,8 +66,14 @@ int main(int argc, char **argv)
 		options.set("dump-solution-colors", "Comma-separated probing colors to save before contraction", verbosity, dump_solution_colors);
 		options.set("dirac-check-steps", "Dump D^k source for k=1..steps and check D*solution for selected solution colors (0 disables)", verbosity, dirac_check_steps);
 		options.set("start-src", "Starting index for the stochastic sources (inclusive)", verbosity, start_src);
+		options.set("reference-spin-signs", "Signs for the chiral reference spins before rotation", verbosity, reference_spin_signs);
+		options.set("debug-checks", "Perform debug checks", verbosity, debug_checks);
 	};
 	add_options(*HGC_options);
+	if (time_dilution < 1) PLEGMA_error("time-dilution must be >= 1");
+	if (time_dilution > 1 && !c_probing) PLEGMA_error("time-dilution requires c-probing");
+	if (time_partition < -1 || time_partition >= time_dilution)
+		PLEGMA_error("time-partition must be -1 or in [0, time-dilution)");
 	if (rotate_reference_chiral && reference_noise_path.empty())
 		PLEGMA_error("rotate-reference-chiral requires reference-noise-path");
 	if (rotate_reference_chiral && spinColorDil)
@@ -69,12 +83,17 @@ int main(int argc, char **argv)
 	if (start_src < 0 || start_src >= numSourcePositions)
 		PLEGMA_error("start-src must be >= 0 and < nsrc");
 	if (!dbg_out_path.empty() && dbg_out_path.back() != '/') dbg_out_path += "/";
+	if (!reference_spin_signs.empty() && reference_noise_path.empty())
+	PLEGMA_error("reference-spin-signs requires reference-noise-path");
 	int Nsc = spinColorDil ? N_SPINS*N_COLS : 1;
 	PLEGMA_printf("\n Number of spin-colors used: %d\n",Nsc);
 	std::string tag = "/traceC";
 	std::string options_tag = "";
 	if (c_probing) {
+		options_tag += "_pD" + std::to_string(probing_dimension);
 		options_tag += "_cD" + std::to_string(coloring_distance);
+		options_tag += "_td" + std::to_string(time_dilution);
+		if (time_partition >= 0) options_tag += "_tp" + std::to_string(time_partition);
 	}
 	if (spinColorDil) {
 		options_tag += "_dil";
@@ -82,6 +101,7 @@ int main(int argc, char **argv)
 		options_tag += "_nodil";
 	}
 	if (rotate_reference_chiral) options_tag += "_chiralToUKQCD";
+	if (!reference_spin_signs.empty()) options_tag += "_g5src";
 	options_tag += "_nsrc" + std::to_string(numSourcePositions);
    	//=========================================================================================================//
 	PLEGMA_printf(">>> About to call initializePLEGMA()\n");
@@ -101,15 +121,34 @@ int main(int argc, char **argv)
 	gauge.readFile(latfile, LIME_FORMAT);
 	gauge.calculatePlaq();
 
+	if (debug_checks && commCoords(0)==0 && commCoords(1)==0 && commCoords(2)==0 && commCoords(3)==0) {
+		const double *u = gauge.H_elem();
+		const size_t V = HGC_localVolume;
+		for (int m = 0; m < 4; ++m) {
+			printf("PLEGMA U_mu=%d at origin:\n", m);
+			for (int a = 0; a < 3; ++a) {
+				for (int b = 0; b < 3; ++b) {
+					const size_t i = ((size_t)(m*9 + a*3 + b) * V) * 2;   // site 0 = global origin on this rank
+					printf(" (%+.8f,%+.8f)", u[i], u[i+1]);
+				}
+				printf("\n");
+			}
+		}
+		fflush(stdout);
+	}
+
 	PLEGMA_printf("Init gauge!\n");
 	// Loading to QUDA and computing plaquette also there
-	initGaugeQuda(gauge, true);
+	initGaugeQuda(gauge, true); // Set to false for peridic BCs in time, true for antiperiodic BCs in time
 	plaqQuda();
 
 	applyBoundaryConditions(gauge,true);
 
-	// Match the hierarchical crosscheck, including gauge paths without "conf.".
-	std::string confID = "crosscheck";
+	std::string confID(latfile);
+	confID = confID.substr(confID.find_last_of('/') + 1);
+	if (auto p = confID.find("conf."); p != std::string::npos) confID = confID.substr(p + 5);
+	if (confID.empty()) PLEGMA_error("Could not infer configuration ID from gauge file %s", std::string(latfile).c_str());
+	PLEGMA_printf("Configuration ID: %s\n", confID.c_str());
 
 	PLEGMA_printf("Starting solver init!\n");
 	// ensuring mu negative
@@ -132,12 +171,20 @@ int main(int argc, char **argv)
 	qloops_std = new PLEGMA_QLoops<double>(BOTH,NO_GHOSTS,true,oneDLoops,twoDLoops);
 
 	PLEGMA_Vector<double> source(BOTH); // BOTH only for debugging
-	int rng_seed = 42;
-	if(reference_noise_path.empty()) source.randInit(rng_seed);
+	if (rng_seed < 0) {
+		unsigned h = 2166136261u;
+		for (char ch : confID) h = (h ^ (unsigned char)ch) * 16777619u;
+		rng_seed = (int)(h & 0x7fffffff);
+	}
+	PLEGMA_printf("Noise seed %d\n", rng_seed);
+	if (reference_noise_path.empty()) {
+		source.randInit(rng_seed);
+		for (int k = 0; k < start_src; ++k) source.stochastic_Z(2);   // noise of source isrc independent of the job split
+	}
 
 	PLEGMA_printf("Start probing!\n");
 	PLEGMA_Cprobing *cprob = nullptr;
-  	if(c_probing) cprob = new PLEGMA_Cprobing(coloring_distance, probing_dimension, sigma_conf_path);
+  	if(c_probing) cprob = new PLEGMA_Cprobing(coloring_distance, probing_dimension, sigma_conf_path, time_dilution);
 
 	int Nc = c_probing ? cprob->get_Ncol() : 1;
 	if (Nc < 1) PLEGMA_error("Classical probing returned no colors");
@@ -182,7 +229,7 @@ int main(int argc, char **argv)
 			mass_normalized_solve ? "M" : "M/(2*kappa)");
 	}
 
-	if (c_probing && rank == 0) {
+	if (debug_checks && c_probing && rank == 0) {
 		const int *colors = cprob->H_localColors();
 		if (!colors) PLEGMA_error("Classical coloring host array is null");
 		const int V3 = HGC_localL[0] * HGC_localL[1] * HGC_localL[2];
@@ -197,7 +244,7 @@ int main(int argc, char **argv)
 	}
 	std::complex<double> scale_val(-1.0, 0.0);
 	// --- PROBE COLLECTION SETUP ---
-	int M_collect = c_probing ? std::min(Nc, 8) : 0;  // first few color masks
+	int M_collect = (c_probing && debug_checks) ? std::min(Nc, 8) : 0;  // first few color masks
 	int Collected = 0;
 
 	int NdofPerSite = N_SPINS * N_COLS;
@@ -275,11 +322,23 @@ int main(int argc, char **argv)
             if((p[2*j] != 1.0 && p[2*j] != -1.0) || p[2*j+1] != 0.0)
                 PLEGMA_error("Reference contains invalid Z2 entry: %s", filename.c_str());
         }
+
+		if (!reference_spin_signs.empty()) {
+			int s[4]; char c;
+			std::istringstream in(reference_spin_signs);
+			if (!(in >> s[0] >> c >> s[1] >> c >> s[2] >> c >> s[3])) PLEGMA_error("reference-spin-signs needs four values");
+			for (int sp = 0; sp < 4; ++sp)
+				if (s[sp] != 1 && s[sp] != -1) PLEGMA_error("reference-spin-signs values must be 1 or -1");
+			const long spin_block = 2L * N_COLS * nSitesLocal;   // layout [spin][color][site][re,im]
+			for (int sp = 0; sp < 4; ++sp)
+				for (long j = sp * spin_block; j < (sp + 1) * spin_block; ++j) p[j] *= s[sp];
+		}
+
         if (rotate_reference_chiral) {
-            // Reference and PLEGMA layout: [spin][QCD color][site][real/imag].
-            // Maps the supplied chiral gamma matrices (x,y,z,t = 0,1,2,3)
-            // to the UKQCD matrices (x,y,z,t = 1,2,3,4).
-            const double inv_sqrt2 = 1.0 / std::sqrt(2.0);
+            // Reference layout: [spin][QCD color][site][real/imag], in the colleague's
+            // DDalphaAMG basis with his (X,Y,Z,T) = our (x,y,z,t).
+            // psi_UKQCD = R psi_his with R gamma_mu^his R^T = gamma_mu^UKQCD for all mu.
+            // Note: R maps his gamma5 = diag(-1,-1,1,1) to -gamma5^UKQCD.
             for (int color = 0; color < N_COLS; ++color) {
                 for (int site = 0; site < nSitesLocal; ++site) {
                     for (int ri = 0; ri < 2; ++ri) {
@@ -290,14 +349,14 @@ int main(int argc, char **argv)
                         const int i3 = i2 + spin_stride;
                         const double s0 = p[i0], s1 = p[i1];
                         const double s2 = p[i2], s3 = p[i3];
-                        p[i0] =  (s1 + s3) * inv_sqrt2;
-                        p[i1] = -(s0 + s2) * inv_sqrt2;
-                        p[i2] =  (s1 - s3) * inv_sqrt2;
-                        p[i3] =  (s2 - s0) * inv_sqrt2;
+                        p[i0] = 0.5 * ( s0 - s1 - s2 + s3);
+                        p[i1] = 0.5 * (-s0 - s1 + s2 + s3);
+                        p[i2] = 0.5 * ( s0 - s1 + s2 - s3);
+                        p[i3] = 0.5 * (-s0 - s1 - s2 - s3);
                     }
                 }
             }
-            PLEGMA_printf("Rotated reference source from chiral to UKQCD basis\n");
+            PLEGMA_printf("Rotated reference source from DDalphaAMG basis to UKQCD basis\n");
         }
         source.load();
     };
@@ -311,7 +370,7 @@ int main(int argc, char **argv)
             load_reference_noise();
         }
 
-		if (isrc == start_src) {
+		if (debug_checks && isrc == start_src) {
 			dump_vector_binary(
 				source,
 				dbg_out_path + (rotate_reference_chiral ? "debug_raw_UKQCD_rank" : "debug_raw_Z2_rank")
@@ -321,6 +380,7 @@ int main(int argc, char **argv)
 		}
 
 		for(int ic = 1; ic <= Nc; ic++){
+			if (time_partition >= 0 && (ic - 1) % time_dilution != time_partition) continue;
 			// Sum color contributions downstream; do not divide by Nc.
 			qloops_std->clearAccumBuffs();
 			for(int isc = 0; isc < Nsc; isc++){
@@ -365,7 +425,7 @@ int main(int argc, char **argv)
 				// DEBUG: source immediately BEFORE classical coloring
 				// ---------------------------------------------------------
 
-				if(c_probing &&
+				if(debug_checks && c_probing &&
 				isrc == start_src &&
 				isc == 0 &&
 				ic == 1)

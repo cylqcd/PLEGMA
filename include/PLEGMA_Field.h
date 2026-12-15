@@ -12,6 +12,7 @@ namespace plegma {
   template<typename Float>  class PLEGMA_Fmunu;
   template<typename Float>  class PLEGMA_Su3field;
   template<typename Float>  class PLEGMA_Gauge;
+  class PLEGMA_AnisotropicHprobing;
   
 
   ////////////////////////
@@ -56,6 +57,10 @@ namespace plegma {
     void create_device();
     void destroy_device();
     void initialize(ALLOCATION_FLAG alloc_flag, int field_l, size_t vol_l);
+
+  private:
+    void applyColoring(PLEGMA_Field<Float> &fin, int *d_colors, int Nc, int ih, const std::vector<int> &indDof);
+
   public:
     PLEGMA_Field(ALLOCATION_FLAG alloc_flag, CLASS_ENUM classT, GHOST_FLAG ghost_flag=NO_GHOSTS, bool isPinnedHost = false, bool checkErr = true);
     PLEGMA_Field(ALLOCATION_FLAG alloc_flag, int site_size, size_t localV = HGC_localVolume, GHOST_FLAG ghost_flag=NO_GHOSTS, bool isPinnedHost = false, bool checkErr = true);
@@ -156,6 +161,7 @@ namespace plegma {
     void cscale(std::complex<Float> val);
     
     void applyHprobColoring(PLEGMA_Field<Float> &fin,PLEGMA_Hprobing &hprob, int ih, std::vector<int> indDof);
+    void applyHprobColoring(PLEGMA_Field<Float> &fin, PLEGMA_AnisotropicHprobing &hprob, int ih, std::vector<int> indDof);
 
     void applyCprobColoring(PLEGMA_Field<Float> &fin,PLEGMA_Cprobing &cprob,int color_index,const std::vector<int> &indDof);
 

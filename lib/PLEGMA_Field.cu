@@ -10,6 +10,7 @@
 #include <PLEGMA_FT.cuh>
 #include <utils/PLEGMA_auxiliary.h>
 #include <io/PLEGMA_lime.h>
+#include <PLEGMA_AnisotropicHprobing.h>
 using namespace plegma;
 
 // #define GPU_DIRECT
@@ -903,17 +904,41 @@ void PLEGMA_Field<FloatOut>::copy(PLEGMA_Field<FloatIn> &f, ALLOCATION_FLAG wher
   }
 }
 
+// template<typename Float>
+// void PLEGMA_Field<Float>::applyHprobColoring(PLEGMA_Field<Float> &fin,PLEGMA_Hprobing &hprob, int ih, std::vector<int> indDof){
+//   if(total_length != HGC_localVolume || fin.Total_length() != HGC_localVolume) PLEGMA_error("Probing for now works only for 4D fields");
+//   if(ih >= hprob.get_NHad()) PLEGMA_error("You have exceeded the size of the Hadamard matrix");
+//   copy(fin,DEVICE);
+//   for(int i = 0 ; i < Field_length(); i++){
+//     std::vector<int>::iterator it = std::find(indDof.begin(), indDof.end(), i);
+//     if(it != indDof.end()){
+//       apply_hprob_coloring(D_elem() + i*total_length*2, hprob.D_arrVc(), ih);
+//     }
+//   }
+// }
+
 template<typename Float>
-void PLEGMA_Field<Float>::applyHprobColoring(PLEGMA_Field<Float> &fin,PLEGMA_Hprobing &hprob, int ih, std::vector<int> indDof){
-  if(total_length != HGC_localVolume || fin.Total_length() != HGC_localVolume) PLEGMA_error("Probing for now works only for 4D fields");
-  if(ih >= hprob.get_NHad()) PLEGMA_error("You have exceeded the size of the Hadamard matrix");
+void PLEGMA_Field<Float>::applyColoring(PLEGMA_Field<Float> &fin, int *d_colors, int Nc, int ih,
+                                        const std::vector<int> &indDof){
+  if(total_length != HGC_localVolume || fin.Total_length() != HGC_localVolume)
+    PLEGMA_error("Probing for now works only for 4D fields");
+  if(ih < 0 || ih >= Nc) PLEGMA_error("You have exceeded the size of the Hadamard matrix");
   copy(fin,DEVICE);
-  for(int i = 0 ; i < Field_length(); i++){
-    std::vector<int>::iterator it = std::find(indDof.begin(), indDof.end(), i);
-    if(it != indDof.end()){
-      apply_hprob_coloring(D_elem() + i*total_length*2, hprob.D_arrVc(), ih);
-    }
-  }
+  for(int i = 0 ; i < Field_length(); i++)
+    if(std::find(indDof.begin(), indDof.end(), i) != indDof.end())
+      apply_hprob_coloring(D_elem() + i*total_length*2, d_colors, ih);
+}
+
+template<typename Float>
+void PLEGMA_Field<Float>::applyHprobColoring(PLEGMA_Field<Float> &fin, PLEGMA_Hprobing &hprob,
+                                             int ih, std::vector<int> indDof){
+  applyColoring(fin, hprob.D_arrVc(), hprob.get_NHad(), ih, indDof);
+}
+
+template<typename Float>
+void PLEGMA_Field<Float>::applyHprobColoring(PLEGMA_Field<Float> &fin, PLEGMA_AnisotropicHprobing &hprob,
+                                             int ih, std::vector<int> indDof){
+  applyColoring(fin, hprob.D_arrVc(), hprob.get_NHad(), ih, indDof);
 }
 
 template<typename Float>
