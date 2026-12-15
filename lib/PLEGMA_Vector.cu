@@ -663,46 +663,63 @@ namespace plegma{
     return absPsi;
   }
 
+  // The legacy fixed kernel used C*gamma5 at both ends.
   template<typename Float>
-  void PLEGMA_Vector3D<Float>::seqSourceNucleon(PLEGMA_Propagator3D<Float> &prop, WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2){
+  void PLEGMA_Vector3D<Float>::seqSourceNucleon(
+      PLEGMA_Propagator3D<Float>& prop, WHICHPROJECTOR proj,
+      WHICHPARTICLE particle, int c_nu, int c_c2) {
+    seqSourceNucleon(prop, CG_5, CG_5, proj, particle, c_nu, c_c2);
+  }
+
+  template<typename Float>
+  void PLEGMA_Vector3D<Float>::seqSourceNucleon(
+      PLEGMA_Propagator3D<Float>& prop1, PLEGMA_Propagator3D<Float>& prop2,
+      WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2) {
+    seqSourceNucleon(prop1, prop2, CG_5, CG_5, proj, particle, c_nu, c_c2);
+  }
+
+  template<typename Float>
+  void PLEGMA_Vector3D<Float>::seqSourceNucleon(PLEGMA_Propagator3D<Float> &prop, GAMMAS_SCATT gamma_source, GAMMAS_SCATT gamma_sink, WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2){
     this->activeTimeSlice = prop.activeTimeSlice;
     this->zero_device();
 
     auto texProp = toTexture<propTex>(prop);
-    contractNucleonSeqSource<Float,Float>(toField2<vector2>(*this), *texProp, proj, particle, c_nu, c_c2);
+    contractNucleonSeqSource<Float,Float>(toField2<vector2>(*this), *texProp, gamma_source, gamma_sink, proj, particle, c_nu, c_c2);
   }
   
   template<typename Float>
-  void PLEGMA_Vector3D<Float>::seqSourceNucleon(PLEGMA_Propagator3D<Float> &prop1, PLEGMA_Propagator3D<Float> &prop2, WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2){
+  void PLEGMA_Vector3D<Float>::seqSourceNucleon(PLEGMA_Propagator3D<Float> &prop1, PLEGMA_Propagator3D<Float> &prop2, GAMMAS_SCATT gamma_source, GAMMAS_SCATT gamma_sink, WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2){
     this->activeTimeSlice = prop1.activeTimeSlice;
     this->zero_device();
 
     auto texProp1 = toTexture<propTex>(prop1);
     auto texProp2 = toTexture<propTex>(prop2);
-    contractNucleonSeqSource<Float,Float,Float>(toField2<vector2>(*this), *texProp1, *texProp2, proj, particle, c_nu, c_c2);
+    contractNucleonSeqSource<Float,Float,Float>(toField2<vector2>(*this), *texProp1, *texProp2, gamma_source, gamma_sink, proj, particle, c_nu, c_c2);
   }
 
-template<typename Float>
-  void PLEGMA_Vector3D<Float>::seqSourceNucleonDelta(PLEGMA_Propagator3D<Float> &prop, WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2, int c_sigma){
+ 
+
+  template<typename Float>
+  void PLEGMA_Vector3D<Float>::seqSourceNucleonDelta(PLEGMA_Propagator3D<Float> &prop,  GAMMAS_SCATT gamma_source, GAMMAS_SCATT gamma_sink, WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2, int c_sigma){
     this->activeTimeSlice = prop.activeTimeSlice;
     this->zero_device();
 
     auto texProp = toTexture<propTex>(prop);
-    contractNucleonDeltaSeqSource<Float,Float>(toField2<vector2>(*this), *texProp, proj, particle, c_nu, c_c2, c_sigma);
+    contractNucleonDeltaSeqSource<Float,Float>(toField2<vector2>(*this), *texProp,  gamma_source, gamma_sink, proj, particle, c_nu, c_c2, c_sigma);
   }
 
+
+
   template<typename Float>
-  void PLEGMA_Vector3D<Float>::seqSourceNucleonDelta(PLEGMA_Propagator3D<Float> &prop1, PLEGMA_Propagator3D<Float> &prop2, WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2, int c_sigma){
+  void PLEGMA_Vector3D<Float>::seqSourceNucleonDelta(PLEGMA_Propagator3D<Float> &prop1, PLEGMA_Propagator3D<Float> &prop2, GAMMAS_SCATT gamma_source, GAMMAS_SCATT gamma_sink,  WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2, int c_sigma){
     this->activeTimeSlice = prop1.activeTimeSlice;
     this->zero_device();
 
     auto texProp1 = toTexture<propTex>(prop1);
     auto texProp2 = toTexture<propTex>(prop2);
-    contractNucleonDeltaSeqSource<Float,Float,Float>(toField2<vector2>(*this), *texProp1, *texProp2, proj, particle, c_nu, c_c2, c_sigma);
+    contractNucleonDeltaSeqSource<Float,Float,Float>(toField2<vector2>(*this), *texProp1, *texProp2, gamma_source, gamma_sink, proj, particle, c_nu, c_c2, c_sigma);
   }
 
-  
-  
   template class PLEGMA_Vector3D<float>;
   template class PLEGMA_Vector3D<double>;
 }

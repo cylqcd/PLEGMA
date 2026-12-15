@@ -159,15 +159,20 @@ namespace plegma {
       this->activeTimeSlice = (my_it >= 0) && ( my_it < HGC_localL[DIM_T] );
       return ((PLEGMA_Vector<Float>*) this)->pointSource(sourceposition,spin,color,alloc_flag);
     }
-    
+
     std::vector<Float> rms(std::vector<int> listR2, const site& sourceposition) const;
 
     void seqSourceNucleonDelta(PLEGMA_Propagator3D<Float> &prop, WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2, int c_gamma);
     void seqSourceNucleonDelta(PLEGMA_Propagator3D<Float> &prop, PLEGMA_Propagator3D<Float> &prop2, WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2, int c_gamma);
 
+    void seqSourceNucleonDelta(PLEGMA_Propagator3D<Float> &prop, GAMMAS_SCATT gamma_source, GAMMAS_SCATT gamma_sink, WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2, int c_gamma);
+    void seqSourceNucleonDelta(PLEGMA_Propagator3D<Float> &prop, PLEGMA_Propagator3D<Float> &prop2, GAMMAS_SCATT gamma_source, GAMMAS_SCATT gamma_sink, WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2, int c_gamma);
 
     void seqSourceNucleon(PLEGMA_Propagator3D<Float> &prop1, PLEGMA_Propagator3D<Float> &prop2, WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2);
     void seqSourceNucleon(PLEGMA_Propagator3D<Float> &prop, WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2);
+
+    void seqSourceNucleon(PLEGMA_Propagator3D<Float> &prop1, PLEGMA_Propagator3D<Float> &prop2, GAMMAS_SCATT gamma_source, GAMMAS_SCATT gamma_sink, WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2);
+    void seqSourceNucleon(PLEGMA_Propagator3D<Float> &prop, GAMMAS_SCATT gamma_source, GAMMAS_SCATT gamma_sink, WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2);
   };
 }
 
