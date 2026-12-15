@@ -3466,13 +3466,8 @@ void PLEGMA_ScattCorrelator<Float>::convertTreductiontoDiagram( PLEGMA_ScattCorr
   int n_extgammas_i = this->GList[0].size();
   int n_extgammas_f = this->GList[1].size();
   int n_gammas_i1 = this->GList[2].size();
-  int n_gammas_f;
-  if (ig_i2 == -1){
-    n_gammas_f = this->GList[3].size();
-  }
-  else{
-    n_gammas_f = this->GList[4].size();
-  }
+  const auto& sinkGammas = this->GList[ig_i2 == -1 ? 3 : 4];
+  const int n_gammas_f = sinkGammas.size();
 
   int TIME = this->localT();
 
@@ -3491,9 +3486,9 @@ void PLEGMA_ScattCorrelator<Float>::convertTreductiontoDiagram( PLEGMA_ScattCorr
         for( int gf=0; gf<n_gammas_f; ++gf ){
           int coeffT = 1;
           if( transp_i1 == true)
-             coeffT*=gammaTranspSign_scatt[this->GList[2][gi1]];
-          if( transp_f1 == true)
-             coeffT*=gammaTranspSign_scatt[this->GList[4][gf]];
+             coeffT *=gammaTranspSign_scatt[this->GList[2][gi1]];
+          if (transp_f1)
+             coeffT *= gammaTranspSign_scatt[sinkGammas[gf]];
           for(int spin=0; spin<N_SPINS*N_SPINS*2; ++spin)
             temp[spin] = coeffT*T2.Corr(t,i_mom,gi1,gf)[spin];
 
