@@ -135,8 +135,8 @@ int main(int argc, char **argv)
 				 prop.applyBoundaries_device(source[DIM_T]);
 			       };
       PLEGMA_Correlator<double> corr(corr_space, source, maxQsq);
-      TIME(computePropagator(propUP, abs(mu), gauge_u3u1_up, nsmearGauss,+1));
-      TIME(computePropagator(propDN, -abs(mu), gauge_u3u1_dn, nsmearGauss,-1));
+      TIME(computePropagator(propUP, std::abs(mu), gauge_u3u1_up, nsmearGauss,+1));
+      TIME(computePropagator(propDN, -std::abs(mu), gauge_u3u1_dn, nsmearGauss,-1));
       corr.contractBaryons(propUP, propDN);
       corr.writeFile(twop_f, corr_file_format);
     }

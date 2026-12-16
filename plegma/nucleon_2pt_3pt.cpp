@@ -115,7 +115,7 @@ int main(int argc, char **argv) {
 				   }
 				 }
 				 if(finalize) {
-				   prop_SS.rotateToPhysicalBase_device(run_mu/abs(run_mu));
+				   prop_SS.rotateToPhysicalBase_device(run_mu/std::abs(run_mu));
 				   prop_SS.applyBoundaries_device(source[DIM_T]);
 				 }
 			       };

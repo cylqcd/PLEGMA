@@ -311,7 +311,7 @@ int main(int argc, char **argv) {
           v4D2.absorb(eta3D_sm, src_site[DIM_T]);
 
           if (rotateQ) {
-            TIME(v4D1.rotateToPhysicalBasis(v4D2, run_mu / abs(run_mu)));
+            TIME(v4D1.rotateToPhysicalBasis(v4D2, run_mu / std::abs(run_mu)));
           } else {
             v4D1.copy(v4D2);
           }
@@ -319,7 +319,7 @@ int main(int argc, char **argv) {
           TIME(solver_up->solve(v4D1, v4D1));
 
           if (rotateQ) {
-            TIME(v4D2.rotateToPhysicalBasis(v4D1, run_mu / abs(run_mu)));
+            TIME(v4D2.rotateToPhysicalBasis(v4D1, run_mu / std::abs(run_mu)));
           } else {
             v4D2.copy(v4D1);
           }
@@ -424,7 +424,7 @@ int main(int argc, char **argv) {
 
               const double nrm = rhs4D2.norm();
               if (nrm > 0.0) rhs4D2.scale(1.0 / nrm);
-              if (rotateQ) rhs4D1.rotateToPhysicalBasis(rhs4D2, mu / abs(mu));
+              if (rotateQ) rhs4D1.rotateToPhysicalBasis(rhs4D2, mu / std::abs(mu));
               else         rhs4D1.copy(rhs4D2);
 
               std::unique_ptr<PLEGMA_Vector<double>> validation_seq_rhs;
@@ -433,7 +433,7 @@ int main(int argc, char **argv) {
                 validation_seq_rhs->copy(rhs4D1);
               }
               TIME(solver_up->solve(rhs4D1, rhs4D1));
-              if (rotateQ) rhs4D2.rotateToPhysicalBasis(rhs4D1, mu / abs(mu));
+              if (rotateQ) rhs4D2.rotateToPhysicalBasis(rhs4D1, mu / std::abs(mu));
               else         rhs4D2.copy(rhs4D1);
 
               if (nrm > 0.0) rhs4D2.scale(nrm);
