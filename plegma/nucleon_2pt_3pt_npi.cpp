@@ -131,7 +131,7 @@ int main(int argc, char **argv) {
     }
 
     updateOptions(LIGHT);
-    TIME(QUDA_solver solver(mu));
+    TIME(QUDA_solver solver(mu,1));
 
     std::string given_twop_filename = twop_filename;
     std::string given_threep_filename = threep_filename;
@@ -578,9 +578,9 @@ int main(int argc, char **argv) {
 		        PLEGMA_Vector3D<double> vectorAuxD1,vectorAuxD2;
 		        PLEGMA_Vector3D<float> vectorAuxF;
 		        if(&prop1 != &prop2)
-		          vectorAuxF.seqSourceNucleon(prop1, prop2, get_projector(alpha,beta), nucleon, nu, c2);
+		          vectorAuxF.seqSourceNucleonDelta(prop1, prop2, CG_5, CG_5, get_projector(alpha,beta), nucleon, nu, c2,0);
 		        else
-		          vectorAuxF.seqSourceNucleon(prop1, get_projector(alpha,beta), nucleon, nu, c2);
+		          vectorAuxF.seqSourceNucleonDelta(prop1, CG_5, CG_5, get_projector(alpha,beta), nucleon, nu, c2,0);
 					 
 		        // put a momentum in the sink
                         vectorAuxF.mulMomentumPhases(momentum_f1,-1);//At the sink the momenta should be -
@@ -643,10 +643,10 @@ int main(int argc, char **argv) {
 //                  corr.writeHDF5("TEST");
 
 		  if (fl=="up"){
-                    corrUp.absorbSourceSinkSpinMom(corr, alpha, beta, i_pf1 );
+                    corrUp.absorbSourceSinkSpinMom(corr, alpha, beta, 0, i_pf1 );
 		  }
 		  else{
-      	            corrDn.absorbSourceSinkSpinMom(corr, alpha, beta, i_pf1 );
+      	            corrDn.absorbSourceSinkSpinMom(corr, alpha, beta, 0, i_pf1 );
 		  }
 	          
 				     
