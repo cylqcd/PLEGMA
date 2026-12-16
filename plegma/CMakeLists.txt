@@ -81,6 +81,9 @@ target_link_libraries(nucleon_2pt_3pt_npi ${PLEGMA_LIBS})
 cuda_add_executable(mesons_3pt mesons_3pt.cpp)
 target_link_libraries(mesons_3pt ${PLEGMA_LIBS})
 
+cuda_add_executable(convert_milc_to_lime_hyp convert_milc_to_lime_hyp.cpp)
+target_link_libraries(convert_milc_to_lime_hyp ${PLEGMA_LIBS})
+
 cuda_add_executable(correcting_ZM EXCLUDE_FROM_ALL correcting_ZM.cpp)
 target_link_libraries(correcting_ZM ${PLEGMA_LIBS})
 
