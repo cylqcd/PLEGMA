@@ -545,8 +545,21 @@ std::vector<ColorSpinorField> QUDA_solver::solve(std::vector<ColorSpinorField>& 
     PLEGMA_printf("Solver done in iteration %d %d %f\n",solverParam->num_src, solverParam->iter, solverParam->true_res[i]);
   }
 #endif
-  if (solverParam->iter == solverParam->maxiter){
-	  PLEGMA_error("Max iteration reached in the inversion %d\n",solverParam->iter);
+  for (int i=0; i<rhs.size(); ++i){
+    if (!(solverParam->true_res[i] <= solverParam->tol)) {
+      PLEGMA_error("Inversion did not converge: iter %d maxiter %d true_res %e tol %e\n",
+                 solverParam->iter,
+                 solverParam->maxiter,
+                 solverParam->true_res[i],
+                 solverParam->tol);
+    }
+    else{
+      PLEGMA_printf("Inversion converged: iter %d maxiter %d true_res %e tol %e\n",
+                 solverParam->iter,
+                 solverParam->maxiter,
+                 solverParam->true_res[i],
+                 solverParam->tol);
+    }
   }
   D->reconstruct(x,rhs,inv_param.solution_type);
   profiler->TPSTOP(QUDA_PROFILE_TOTAL);
