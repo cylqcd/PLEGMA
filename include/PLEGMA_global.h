@@ -42,10 +42,31 @@ using namespace std::chrono_literals;
 #define N_SPINS    4
 
 //======== Preprocessor macros =========//
+
 #include <global/PLEGMA_macros.hpp>
+
 #include <tune_quda.h>
 #include <comm_quda.h>
+
+namespace quda {
+  int comm_rank_from_coords(const int *coords);
+}
+
+#include <curand_kernel.h>
+#include <Eigen/Core>
+#include <thrust/iterator/zip_iterator.h>
+
+
+// Include CCCL headers before 'using namespace quda' to avoid
+// CUDA 13 ambiguity between ::double4 and quda::double4.
+#include <curand_kernel.h>
+#include <thrust/type_traits/is_trivially_relocatable.h>
+#include <cub/util_type.cuh>
+#include <cuda/std/tuple>
+#include <Eigen/Core>
+#include <thrust/iterator/zip_iterator.h>
 using namespace quda;
+
 
 namespace plegma {
   //======== PLEGMA_printf, PLEGMA_error, PLEGMA_warning =========//

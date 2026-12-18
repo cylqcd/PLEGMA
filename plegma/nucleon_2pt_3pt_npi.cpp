@@ -646,7 +646,7 @@ int main(int argc, char **argv) {
                     corrUp.absorbSourceSinkSpinMom(corr, alpha, beta, 0, i_pf1 );
 		  }
 		  else{
-      	            corrDn.absorbSourceSinkSpinMom(corr, alpha, beta, 0, i_pf1 );
+                   corrDn.absorbSourceSinkSpinMom(corr, alpha, beta, 0, i_pf1 );
 		  }
 	          
 				     

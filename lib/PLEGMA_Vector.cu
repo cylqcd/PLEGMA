@@ -8,6 +8,7 @@
 #include <PLEGMA_seqSourceNucleon.cuh> 
 #include <PLEGMA_seqSourceNucleonDelta.cuh> 
 #include <PLEGMA_covD.cuh>
+#include <split_grid.h>  // single-arg comm_rank_from_coords(const int*)
 #ifdef PLEGMA_SCATTERING_CONTRACTIONS
 #include <PLEGMA_gammas.h>
 #include <kernels/PLEGMA_gammas_scatt.cuh>
@@ -200,6 +201,29 @@ void PLEGMA_Vector<Float>::absorb(PLEGMA_Propagator<Float> &prop, int nu , int c
     }
   checkQudaError();
 }
+template<typename Float>
+void PLEGMA_Vector<Float>::absorbFromHost(const PLEGMA_Propagator<Float> &prop, int nu, int c2){
+  if(nu < 0 || nu >= N_SPINS || c2 < 0 || c2 >= N_COLS)
+    PLEGMA_error("absorbFromHost: spin/color column index out of range");
+  if(!prop.IsAllocHost())
+    PLEGMA_error("absorbFromHost: input propagator has no Host storage");
+  if(!this->IsAllocDevice())
+    PLEGMA_error("absorbFromHost: output vector has no device storage");
+
+  const size_t V4 = HGC_localVolume;
+  if(prop.Total_length() != V4 || this->Total_length() != V4)
+    PLEGMA_error("absorbFromHost: both fields must cover the local 4D volume");
+  for(int spin = 0; spin < N_SPINS; ++spin)
+    for(int color = 0; color < N_COLS; ++color){
+      const size_t row = spin*N_SPINS*N_COLS*N_COLS
+                         + nu*N_COLS*N_COLS + color*N_COLS + c2;
+      Float *dst = this->D_elem() + (spin*N_COLS + color)*V4*2;
+      const Float *src = prop.H_elem() + row*V4*2;
+      qudaMemcpy(dst, src, V4*2*sizeof(Float), qudaMemcpyHostToDevice);
+    }
+  checkQudaError();
+}
+
 template<typename Float>
 void PLEGMA_Vector<Float>::absorb(PLEGMA_Propagator<Float> *prop, int nu , int c2){
   Float *pointer_src = NULL;
@@ -450,7 +474,7 @@ std::shared_ptr<Float> PLEGMA_Vector<Float>::getPointSource( const site& sourcep
 
     int coords[4];
     for(int i = 0 ; i < N_DIMS; i++) coords[i] = sourceposition[i] / HGC_localL[i];
-    int rankHas = comm_rank_from_coords(coords);
+    int rankHas = quda::comm_rank_from_coords(coords);
 
     if (comm_rank()==rankHas){
       for (int spin=0; spin<N_SPINS; ++spin){
@@ -657,25 +681,31 @@ namespace plegma{
     
     int coords[4];
     for(int i = 0 ; i < N_DIMS; i++) coords[i] = sourceposition[i] / HGC_localL[i];
-    int rankHas = comm_rank_from_coords(coords);
+    int rankHas = quda::comm_rank_from_coords(coords);
     int mpiErr = MPI_Bcast(absPsi.data(), listR2.size(), MPI_Type<Float>(), rankHas, HGC_fullComm);
     if(mpiErr != MPI_SUCCESS) PLEGMA_error("MPI_Bcast failed with error %d\n", mpiErr);
     return absPsi;
   }
 
-  // The legacy fixed kernel used C*gamma5 at both ends.
-  template<typename Float>
-  void PLEGMA_Vector3D<Float>::seqSourceNucleon(
-      PLEGMA_Propagator3D<Float>& prop, WHICHPROJECTOR proj,
-      WHICHPARTICLE particle, int c_nu, int c_c2) {
-    seqSourceNucleon(prop, CG_5, CG_5, proj, particle, c_nu, c_c2);
-  }
 
   template<typename Float>
   void PLEGMA_Vector3D<Float>::seqSourceNucleon(
-      PLEGMA_Propagator3D<Float>& prop1, PLEGMA_Propagator3D<Float>& prop2,
-      WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2) {
-    seqSourceNucleon(prop1, prop2, CG_5, CG_5, proj, particle, c_nu, c_c2);
+      PLEGMA_Propagator3D<Float>& prop,
+      WHICHPROJECTOR proj, WHICHPARTICLE particle,
+      int c_nu, int c_c2)
+  {
+      this->activeTimeSlice = prop.activeTimeSlice;
+      this->zero_device();
+
+      auto texProp = toTexture<propTex>(prop);
+
+#ifdef PLEGMA_THREEP_THREED
+      contractNucleonSeqSource<Float,Float>(
+      toField2<vector2>(*this), *texProp,
+      proj, particle, c_nu, c_c2);
+#else
+      PLEGMA_error("seqSourceNucleon: PLEGMA built without PLEGMA_THREEP_THREED support\n");
+#endif
   }
 
   template<typename Float>
@@ -684,8 +714,38 @@ namespace plegma{
     this->zero_device();
 
     auto texProp = toTexture<propTex>(prop);
-    contractNucleonSeqSource<Float,Float>(toField2<vector2>(*this), *texProp, gamma_source, gamma_sink, proj, particle, c_nu, c_c2);
+#ifdef PLEGMA_THREEP_THREED
+    contractNucleonSeqSource<Float,Float>(
+        toField2<vector2>(*this), *texProp,
+        gamma_source, gamma_sink,
+        proj, particle, c_nu, c_c2);
+#else
+    PLEGMA_error("seqSourceNucleon: PLEGMA built without PLEGMA_THREEP_THREED support\n");
+#endif
   }
+
+  template<typename Float>
+  void PLEGMA_Vector3D<Float>::seqSourceNucleon(
+    PLEGMA_Propagator3D<Float>& prop1,
+    PLEGMA_Propagator3D<Float>& prop2,
+    WHICHPROJECTOR proj, WHICHPARTICLE particle,
+    int c_nu, int c_c2)
+  {
+    this->activeTimeSlice = prop1.activeTimeSlice;
+    this->zero_device();
+
+    auto texProp1 = toTexture<propTex>(prop1);
+    auto texProp2 = toTexture<propTex>(prop2);
+
+#ifdef PLEGMA_THREEP_THREED
+    contractNucleonSeqSource<Float,Float,Float>(
+      toField2<vector2>(*this), *texProp1, *texProp2,
+      proj, particle, c_nu, c_c2);
+#else
+    PLEGMA_error("seqSourceNucleon: PLEGMA built without PLEGMA_THREEP_THREED support\n");
+#endif
+  }
+
   
   template<typename Float>
   void PLEGMA_Vector3D<Float>::seqSourceNucleon(PLEGMA_Propagator3D<Float> &prop1, PLEGMA_Propagator3D<Float> &prop2, GAMMAS_SCATT gamma_source, GAMMAS_SCATT gamma_sink, WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2){
@@ -694,10 +754,17 @@ namespace plegma{
 
     auto texProp1 = toTexture<propTex>(prop1);
     auto texProp2 = toTexture<propTex>(prop2);
-    contractNucleonSeqSource<Float,Float,Float>(toField2<vector2>(*this), *texProp1, *texProp2, gamma_source, gamma_sink, proj, particle, c_nu, c_c2);
+#ifdef PLEGMA_THREEP_THREED
+    contractNucleonSeqSource<Float,Float,Float>(
+        toField2<vector2>(*this), *texProp1, *texProp2,
+        gamma_source, gamma_sink,
+        proj, particle, c_nu, c_c2);
+#else
+    PLEGMA_error("seqSourceNucleon: PLEGMA built without PLEGMA_THREEP_THREED support\n");
+#endif
   }
 
- 
+
 
   template<typename Float>
   void PLEGMA_Vector3D<Float>::seqSourceNucleonDelta(PLEGMA_Propagator3D<Float> &prop,  GAMMAS_SCATT gamma_source, GAMMAS_SCATT gamma_sink, WHICHPROJECTOR proj, WHICHPARTICLE particle, int c_nu, int c_c2, int c_sigma){
@@ -705,7 +772,14 @@ namespace plegma{
     this->zero_device();
 
     auto texProp = toTexture<propTex>(prop);
-    contractNucleonDeltaSeqSource<Float,Float>(toField2<vector2>(*this), *texProp,  gamma_source, gamma_sink, proj, particle, c_nu, c_c2, c_sigma);
+#ifdef PLEGMA_THREEP_THREED
+    contractNucleonDeltaSeqSource<Float,Float>(
+        toField2<vector2>(*this), *texProp,
+        gamma_source, gamma_sink,
+        proj, particle, c_nu, c_c2, c_sigma);
+#else
+    PLEGMA_error("seqSourceNucleonDelta: PLEGMA built without PLEGMA_THREEP_THREED support\n");
+#endif
   }
 
 
@@ -717,7 +791,14 @@ namespace plegma{
 
     auto texProp1 = toTexture<propTex>(prop1);
     auto texProp2 = toTexture<propTex>(prop2);
-    contractNucleonDeltaSeqSource<Float,Float,Float>(toField2<vector2>(*this), *texProp1, *texProp2, gamma_source, gamma_sink, proj, particle, c_nu, c_c2, c_sigma);
+#ifdef PLEGMA_THREEP_THREED
+    contractNucleonDeltaSeqSource<Float,Float,Float>(
+        toField2<vector2>(*this), *texProp1, *texProp2,
+        gamma_source, gamma_sink,
+        proj, particle, c_nu, c_c2, c_sigma);
+#else
+    PLEGMA_error("seqSourceNucleonDelta: PLEGMA built without PLEGMA_THREEP_THREED support\n");
+#endif
   }
 
   template class PLEGMA_Vector3D<float>;
